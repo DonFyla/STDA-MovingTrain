@@ -37,12 +37,12 @@
 
         <!-- Pending Payment Bookings -->
         <div id="panel-pending" class="tab-panel space-y-6">
-            {% include "admin_portal/_booking_table.html" with bookings=pending_payment_bookings empty_message="No bookings awaiting payment." show_actions=True action_type="pending" only %}
+            {% include "admin_portal/_booking_table.html" with bookings=pending_payment_bookings empty_message="No bookings awaiting payment." show_actions=True action_type="pending" %}
         </div>
 
         <!-- Confirmed Bookings -->
         <div id="panel-confirmed" class="tab-panel hidden space-y-6">
-            {% include "admin_portal/_booking_table.html" with bookings=confirmed_bookings empty_message="No confirmed bookings." show_actions=True action_type="confirmed" only %}
+            {% include "admin_portal/_booking_table.html" with bookings=confirmed_bookings empty_message="No confirmed bookings." show_actions=True action_type="confirmed" %}
         </div>
 
         <!-- Flexible Bookings -->

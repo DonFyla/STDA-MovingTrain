@@ -714,6 +714,12 @@ class AdminPortalScheduleDashboardTests(TestCase):
             payment_status="pending",
         )
         self.client.force_login(self.admin)
+        page = self.client.get(reverse("admin_portal:schedule_dashboard"))
+        self.assertRegex(
+            page.content.decode(),
+            r'<form[^>]*>\s*<input type="hidden" name="csrfmiddlewaretoken"[^>]*>'
+            r'\s*<input type="hidden" name="action" value="confirm_booking">',
+        )
         response = self.client.post(
             reverse("admin_portal:schedule_dashboard"),
             {"action": "confirm_booking", "booking_id": str(booking.id)},
