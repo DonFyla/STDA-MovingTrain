@@ -57,6 +57,7 @@
                                 <th class="px-6 py-3 font-medium">Date & Time</th>
                                 <th class="px-6 py-3 font-medium">Points</th>
                                 <th class="px-6 py-3 font-medium">Status</th>
+                                
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-brand-100">
@@ -70,6 +71,15 @@
                                     <td class="px-6 py-4">{{ fb.session_date|date:"M j, Y" }} · {{ fb.start_time|time:"g:i A" }} - {{ fb.end_time|time:"g:i A" }}</td>
                                     <td class="px-6 py-4">{{ fb.points_used }} pts</td>
                                     <td class="px-6 py-4">{{ fb.get_status_display }}</td>
+                                    {% if fb.status != "cancelled" %}
+                                    <td>
+                                        <form method="post" action="{% url 'admin_portal:cancel_flexible_class' fb.id %}" class="inline" onsubmit="return confirm('Are you sure you want to cancel this class and refund the points?');">
+                                            {% csrf_token %}
+                                            <button type="submit" class="px-3 py-1.5 bg-red-100 text-red-700 text-xs font-medium rounded-lg hover:bg-red-200">Cancel class</button>
+                                        </form>
+                                    </td>
+                                    {% endif %}
+
                                 </tr>
                             {% empty %}
                                 <tr><td colspan="5" class="px-6 py-12 text-center text-brand-600">{{ empty_message|default:"No flexible bookings." }}</td></tr>

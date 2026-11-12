@@ -2,10 +2,13 @@ from datetime import date, datetime, time, timedelta
 
 from django.contrib import messages
 from django.contrib.auth import get_user_model
+from django.views.decorators.http import require_POST
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.db.models import Count, Sum, Q
 from django.shortcuts import get_object_or_404, redirect, render, reverse
 from django.utils import timezone
+from django.db import transaction
+from payments.points_service import refund_points
 
 from payments.models import PointTransaction, UserPoints
 from scheduling.models import (
@@ -524,3 +527,23 @@ def schedule_dashboard_view(request):
         "confirmed_special": confirmed_special,
     }
     return render(request, "admin_portal/schedule_dashboard.html", context)
+
+@_admin_view
+@require_POST
+@transaction.atomic
+def cancel_flexible_class(request,flexible_id):
+    fb = FlexibleBooking.objects.select_for_update().get(id=flexible_id)
+    #check if the class has been cancelled and refunded already
+    if fb.status != "cancelled" and fb.refund_processed == False:
+        refund_points(user=fb.user, amount=fb.points_used, flexible_booking=fb, description="user wanted to cancel class")
+        fb.cancelled_at = timezone.now()
+        fb.refund_processed = True
+        fb.status = "cancelled"
+        fb.save()
+        messages.success(request, f"successfully cancelled and refunded {fb.user}")
+        return redirect("admin_portal:schedule_dashboard")
+    else:
+        messages.error(request, "This class hs already been cancelled")
+        return redirect("admin_portal:schedule_dashboard")        
+
+    
