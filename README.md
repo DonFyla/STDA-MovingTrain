@@ -34,6 +34,20 @@ the Django migrations. The Buy Points page will offer Kenya (KES) alongside
 Nigeria (NGN). Kenyan packages use the existing bulk discounts, rounded to the
 nearest shilling. Leave the setting unset to keep KES checkout disabled.
 
+To suggest KES based on a visitor's IP country, download the GeoLite2 Country
+MMDB from MaxMind and put it at `geoip/GeoLite2-Country.mmdb` next to the production
+Compose file. Add `GEOIP_PATH=/app/geoip/GeoLite2-Country.mmdb` to the production
+`.env`, then rebuild and recreate the web container. Compose mounts the directory
+read-only. For a local Django process, set `GEOIP_PATH` to the local file path.
+Refresh the database periodically and restart Django workers after replacing it.
+[MaxMind GeoLite2 downloads](https://dev.maxmind.com/geoip/geolite2-free-geolocation-data/)
+
+This assumes Nginx receives traffic directly or is configured to recover the
+real client IP from its trusted upstream proxy. The app suggests KES for Kenya
+and defaults to NGN when the country is unknown or unsupported. An explicit
+currency choice takes precedence for the current session. IP geolocation is
+approximate and does not control checkout eligibility or pricing.
+
 Enable KES card and M-Pesa collections on the Flutterwave merchant account and
 confirm both methods appear on its hosted checkout. Verify a KES payment from
 checkout through point crediting with that account before launch. Once points

@@ -9,6 +9,7 @@ from django.urls import reverse
 from django.conf import settings
 from django.utils import timezone
 from django_ratelimit.decorators import ratelimit
+from .location import checkout_country
 from .models import PointTransaction
 from .points_service import complete_pending_transaction, get_balance, matches_points_payment
 from .flutterwave_service import initialize_transaction, verify_transaction, generate_reference
@@ -47,10 +48,20 @@ def payments_index(request):
 @login_required
 @ratelimit(key="ip", rate="5/m", method="POST", block=True)
 def buy_points_view(request):
-    params = request.POST if request.method == "POST" else request.GET
-    currency = params.get("currency", "NGN")
     kes_available = settings.POINT_PRICE_KES > 0
-    currency_valid = currency == "NGN" or (currency == "KES" and kes_available)
+    supported_currencies = ("NGN", "KES") if kes_available else ("NGN",)
+    if request.method == "POST":
+        currency = request.POST.get("currency", "NGN")
+    else:
+        requested_currency = request.GET.get("currency")
+        currency = request.session.get("points_checkout_currency")
+        if requested_currency in supported_currencies:
+            currency = requested_currency
+            request.session["points_checkout_currency"] = currency
+        elif currency not in supported_currencies:
+            currency = "KES" if kes_available and checkout_country(request) == "KE" else "NGN"
+
+    currency_valid = currency in supported_currencies
     if not currency_valid:
         currency = "NGN"
     price_per_point = settings.POINT_PRICE_KES if currency == "KES" else PRICE_PER_POINT

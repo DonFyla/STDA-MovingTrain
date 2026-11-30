@@ -79,6 +79,69 @@ class KenyaPointsCheckoutTests(TestCase):
         self.client.force_login(self.user)
         self.buy_url = reverse("payments:buy_points")
 
+    @override_settings(GEOIP_PATH="/configured/GeoLite2-Country.mmdb")
+    @patch("payments.location._country_database")
+    def test_kenyan_ip_suggests_kes_and_explicit_choice_overrides_it(self, database):
+        from ipaddress import ip_address
+
+        database.return_value.country_code.return_value = "KE"
+        client_ip = {"HTTP_X_REAL_IP": "196.201.214.5", "REMOTE_ADDR": "172.18.0.2"}
+
+        page = self.client.get(self.buy_url, **client_ip)
+        self.assertEqual(page.context["currency"], "KES")
+        self.assertContains(page, "M-Pesa")
+        database.return_value.country_code.assert_called_once_with(ip_address("196.201.214.5"))
+
+        page = self.client.get(self.buy_url, {"currency": "NGN"}, **client_ip)
+        self.assertEqual(page.context["currency"], "NGN")
+        page = self.client.get(self.buy_url, **client_ip)
+        self.assertEqual(page.context["currency"], "NGN")
+        database.assert_called_once()
+
+    @override_settings(GEOIP_PATH="/configured/GeoLite2-Country.mmdb")
+    @patch("payments.location._country_database")
+    def test_unknown_or_unsupported_ip_country_defaults_to_ngn(self, database):
+        from geoip2.errors import AddressNotFoundError
+
+        for country in ("NG", "UG"):
+            with self.subTest(country=country):
+                database.return_value.country_code.return_value = country
+                page = self.client.get(self.buy_url, REMOTE_ADDR="8.8.8.8")
+                self.assertEqual(page.context["currency"], "NGN")
+
+        database.return_value.country_code.side_effect = AddressNotFoundError("Unknown IP")
+        page = self.client.get(self.buy_url, REMOTE_ADDR="8.8.8.8")
+        self.assertEqual(page.context["currency"], "NGN")
+
+    @override_settings(GEOIP_PATH="/configured/GeoLite2-Country.mmdb")
+    @patch("payments.location._country_database", return_value=None)
+    def test_unavailable_geolocation_preserves_ngn_default_and_kes_choice(self, database):
+        page = self.client.get(self.buy_url, REMOTE_ADDR="8.8.8.8")
+        self.assertEqual(page.context["currency"], "NGN")
+        database.assert_called_once()
+
+        page = self.client.get(self.buy_url, {"currency": "KES"}, REMOTE_ADDR="8.8.8.8")
+        self.assertEqual(page.context["currency"], "KES")
+
+    @override_settings(POINT_PRICE_KES=0)
+    @patch("payments.views.checkout_country")
+    def test_disabled_kes_skips_location_lookup(self, checkout_country):
+        page = self.client.get(self.buy_url)
+        self.assertEqual(page.context["currency"], "NGN")
+        self.assertNotContains(page, "Kenya (KES)")
+        checkout_country.assert_not_called()
+
+    @patch("payments.views.checkout_country", return_value="KE")
+    @patch("payments.views.initialize_transaction", side_effect=_mock_initialize_success)
+    def test_location_does_not_change_submitted_currency(self, initialize, checkout_country):
+        response = self.client.post(
+            self.buy_url,
+            {"action": "buy_package", "currency": "NGN", "points": "4", "price": "38000"},
+        )
+        self.assertContains(response, "Pay with Flutterwave")
+        self.assertEqual(initialize.call_args.kwargs["currency"], "NGN")
+        checkout_country.assert_not_called()
+
     @patch("payments.flutterwave_service.requests.post")
     def test_kenya_package_uses_hosted_kes_checkout(self, post):
         post.return_value.json.return_value = {
