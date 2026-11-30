@@ -72,6 +72,102 @@ class BuyPointsViewTests(TestCase):
         self.assertEqual(tx.amount, 5)
 
 
+@override_settings(POINT_PRICE_KES=1000)
+class KenyaPointsCheckoutTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(email="buyer-ke@example.com", username="buyer-ke")
+        self.client.force_login(self.user)
+        self.buy_url = reverse("payments:buy_points")
+
+    @patch("payments.flutterwave_service.requests.post")
+    def test_kenya_package_uses_hosted_kes_checkout(self, post):
+        post.return_value.json.return_value = {
+            "status": "success",
+            "data": {"link": "https://checkout.flutterwave.com/test-url"},
+        }
+
+        page = self.client.get(self.buy_url, {"currency": "KES"})
+        self.assertContains(page, "Kenya (KES)")
+        self.assertContains(page, "M-Pesa")
+        response = self.client.post(
+            self.buy_url,
+            {"action": "buy_package", "currency": "KES", "points": "4", "price": "3800"},
+        )
+
+        self.assertContains(response, "Pay with Flutterwave")
+        tx = PointTransaction.objects.get()
+        self.assertEqual((tx.amount, tx.payment_amount, tx.payment_currency), (4, 3800, "KES"))
+        payload = post.call_args.kwargs["json"]
+        self.assertEqual(payload["currency"], "KES")
+        self.assertEqual(payload["amount"], 3800)
+        self.assertEqual(payload["payment_options"], "card,mpesa")
+        self.assertEqual(payload["tx_ref"], tx.payment_reference)
+
+    @override_settings(POINT_PRICE_KES=0)
+    @patch("payments.views.initialize_transaction")
+    def test_disabled_kes_cannot_be_selected_in_a_post(self, initialize):
+        response = self.client.post(
+            self.buy_url,
+            {"action": "buy_custom", "currency": "KES", "custom_amount": "4"},
+        )
+        self.assertContains(response, "Selected checkout currency is unavailable.")
+        self.assertFalse(PointTransaction.objects.exists())
+        initialize.assert_not_called()
+
+    @override_settings(GOOGLE_ANALYTICS_ID="G-123456789")
+    @patch("payments.views.verify_transaction")
+    @patch("payments.webhook_views.verify_transaction")
+    def test_checkout_requires_matching_charge_and_credits_once(self, webhook_verify, callback_verify):
+        tx = PointTransaction.objects.create(
+            user=self.user,
+            type="purchase",
+            amount=4,
+            balance_after=0,
+            payment_reference="FLT-KES-123",
+            payment_amount=3800,
+            payment_currency="KES",
+            status="pending",
+        )
+        charge = {
+            "success": True,
+            "status": "successful",
+            "reference": tx.payment_reference,
+            "currency": "KES",
+            "amount": 3800,
+        }
+        callback_url = reverse("payments:flutterwave_callback")
+        callback_params = {"tx_ref": tx.payment_reference}
+        webhook_url = reverse("payments:flutterwave_webhook")
+        payload = {
+            "event": "charge.completed",
+            "data": {"tx_ref": tx.payment_reference, "status": "successful"},
+        }
+        from django.conf import settings
+
+        callback_verify.return_value = {**charge, "currency": "NGN"}
+        self.assertRedirects(self.client.get(callback_url, callback_params), self.buy_url)
+        webhook_verify.return_value = {**charge, "amount": 3799}
+        response = self.client.post(
+            webhook_url, payload, content_type="application/json",
+            HTTP_VERIF_HASH=settings.FLUTTERWAVE_WEBHOOK_SECRET,
+        )
+        self.assertEqual(response.status_code, 502)
+        self.assertEqual(get_balance(self.user), 0)
+
+        webhook_verify.return_value = charge
+        response = self.client.post(
+            webhook_url, payload, content_type="application/json",
+            HTTP_VERIF_HASH=settings.FLUTTERWAVE_WEBHOOK_SECRET,
+        )
+        self.assertEqual(response.status_code, 200)
+        callback_verify.return_value = charge
+        response = self.client.get(callback_url, callback_params, follow=True)
+        self.assertContains(response, "'currency': 'KES'")
+        self.assertEqual(get_balance(self.user), 4)
+        tx.refresh_from_db()
+        self.assertEqual(tx.status, "completed")
+
+
 class FlutterwaveCallbackTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(

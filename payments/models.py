@@ -59,6 +59,8 @@ class PointTransaction(models.Model):
         null=True,
         related_name="point_transactions",
     )
+    payment_currency = models.CharField(max_length=3, default="NGN")
+    payment_amount = models.PositiveBigIntegerField(blank=True, null=True)
     payment_reference = models.CharField(max_length=255, blank=True, default="")
     description = models.TextField(blank=True, default="")
     status = models.CharField(

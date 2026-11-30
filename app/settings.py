@@ -238,6 +238,7 @@ DEFAULT_FROM_EMAIL = config("DEFAULT_FROM_EMAIL", default="bookings@themovingtra
 FLUTTERWAVE_SECRET_KEY = config("FLUTTERWAVE_SECRET_KEY", default="")
 FLUTTERWAVE_PUBLIC_KEY = config("FLUTTERWAVE_PUBLIC_KEY", default="")
 FLUTTERWAVE_WEBHOOK_SECRET = config("FLUTTERWAVE_WEBHOOK_SECRET", default="")
+POINT_PRICE_KES = config("POINT_PRICE_KES", default=0, cast=int)
 
 # Google Tags / Ads (optional; loaded in base template when set)
 GOOGLE_TAG_MANAGER_ID = config("GOOGLE_TAG_MANAGER_ID", default="")

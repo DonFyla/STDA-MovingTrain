@@ -1,12 +1,9 @@
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required, user_passes_test
-from django.db import transaction
 from django.shortcuts import render, redirect
-from django.utils import timezone
-from datetime import timedelta
 from .models import PointTransaction, UserPoints
-from .points_service import add_points
+from .points_service import add_points, complete_pending_transaction
 
 
 User = get_user_model()
@@ -40,24 +37,10 @@ def points_admin_view(request):
                 messages.error(request, "Pending transaction not found.")
                 return redirect("payments:points_admin")
 
-            with transaction.atomic():
-                points, created = UserPoints.objects.get_or_create(
-                    user=tx.user,
-                    defaults={
-                        "balance": 0,
-                        "total_purchased": 0,
-                        "total_used": 0,
-                    },
-                )
-                points.balance += tx.amount
-                points.total_purchased += tx.amount
-                points.expires_at = timezone.now() + timedelta(days=365)
-                points.save()
-
-                tx.status = "completed"
-                tx.balance_after = points.balance
-                tx.expires_at = points.expires_at
-                tx.save(update_fields=["status", "balance_after", "expires_at"])
+            points = complete_pending_transaction(tx)
+            if points is None:
+                messages.error(request, "Pending transaction not found.")
+                return redirect("payments:points_admin")
 
             messages.success(
                 request,

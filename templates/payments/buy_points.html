@@ -65,7 +65,7 @@
                             <h3 class="font-bold text-brand-900 mb-4">Purchase Summary</h3>
                             <div class="space-y-2 text-sm">
                                 <div class="flex justify-between"><span class="text-brand-600">Points</span><span class="font-bold text-brand-900">{{ selected_package.points }}</span></div>
-                                <div class="flex justify-between"><span class="text-brand-600">Amount</span><span class="font-bold text-brand-900">₦{{ selected_package.price|floatformat:0 }}</span></div>
+                                <div class="flex justify-between"><span class="text-brand-600">Amount</span><span class="font-bold text-brand-900">{{ currency_prefix }}{{ selected_package.price|floatformat:0 }}</span></div>
                                 <div class="flex justify-between pt-2 border-t border-brand-200"><span class="text-brand-600">Reference</span><span class="font-mono font-bold text-brand-700">{{ payment_reference }}</span></div>
                             </div>
                         </div>
@@ -97,13 +97,22 @@
                         </script>
 
                         <div class="flex gap-4">
-                            <a href="{% url 'payments:buy_points' %}" class="flex-1 px-4 py-3 border-2 border-brand-200 text-brand-700 font-medium rounded-xl text-center hover:bg-brand-50 transition-colors">Back to Packages</a>
+                            <a href="{% url 'payments:buy_points' %}?currency={{ currency }}" class="flex-1 px-4 py-3 border-2 border-brand-200 text-brand-700 font-medium rounded-xl text-center hover:bg-brand-50 transition-colors">Back to Packages</a>
                             <a href="{% url 'accounts:dashboard' %}" class="flex-1 px-4 py-3 bg-brand-600 text-white font-medium rounded-xl text-center hover:bg-brand-700 transition-colors">Go to Dashboard</a>
                         </div>
                     </div>
                 </div>
             </div>
         {% else %}
+            {% if kes_available %}
+                <nav aria-label="Checkout currency" class="flex justify-center gap-4 mb-6">
+                    <a href="?currency=NGN" class="text-brand-700 underline{% if currency == 'NGN' %} font-bold{% endif %}"{% if currency == 'NGN' %} aria-current="true"{% endif %}>Nigeria (NGN)</a>
+                    <a href="?currency=KES" class="text-brand-700 underline{% if currency == 'KES' %} font-bold{% endif %}"{% if currency == 'KES' %} aria-current="true"{% endif %}>Kenya (KES)</a>
+                </nav>
+                {% if currency == "KES" %}
+                    <p class="text-brand-600 text-center mb-6">Pay by M-Pesa or card at Flutterwave checkout.</p>
+                {% endif %}
+            {% endif %}
             <!-- Packages -->
             <h2 class="text-2xl font-bold text-brand-900 text-center mb-6">Choose a Package</h2>
             <div class="grid md:grid-cols-3 lg:grid-cols-5 gap-4 mb-12 max-w-6xl mx-auto">
@@ -111,6 +120,7 @@
                     <form method="post" class="relative">
                         {% csrf_token %}
                         <input type="hidden" name="action" value="buy_package">
+                        <input type="hidden" name="currency" value="{{ currency }}">
                         <input type="hidden" name="points" value="{{ pkg.points }}">
                         <input type="hidden" name="price" value="{{ pkg.price }}">
                         <button type="submit" class="w-full h-full bg-white rounded-2xl p-6 shadow-sm border-2 {% if pkg.popular %}border-brand-600 ring-2 ring-brand-600 ring-opacity-20{% else %}border-brand-100{% endif %} hover:shadow-lg transition-all text-left">
@@ -126,8 +136,8 @@
                             <div class="text-center">
                                 <h3 class="text-3xl font-bold text-brand-900 mb-1">{{ pkg.points }}</h3>
                                 <p class="text-brand-500 text-sm mb-4">points</p>
-                                <p class="text-2xl font-bold text-brand-700 mb-1">₦{{ pkg.price|floatformat:0 }}</p>
-                                <p class="text-brand-400 text-sm mb-4">₦{{ pkg.price|div:pkg.points|floatformat:0 }}/point</p>
+                                <p class="text-2xl font-bold text-brand-700 mb-1">{{ currency_prefix }}{{ pkg.price|floatformat:0 }}</p>
+                                <p class="text-brand-400 text-sm mb-4">{{ currency_prefix }}{{ pkg.price|div:pkg.points|floatformat:0 }}/point</p>
                                 <span class="inline-flex items-center justify-center px-4 py-2 bg-brand-600 text-white text-sm font-medium rounded-full">Select</span>
                             </div>
                         </button>
@@ -142,10 +152,11 @@
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path></svg>
                         Custom Amount
                     </h2>
-                    <p class="text-brand-600 mb-4">Buy any number of points at ₦{{ price_per_point|floatformat:0 }} each.</p>
+                    <p class="text-brand-600 mb-4">Buy any number of points at {{ currency_prefix }}{{ price_per_point|floatformat:0 }} each.</p>
                     <form method="post" class="flex gap-4">
                         {% csrf_token %}
                         <input type="hidden" name="action" value="buy_custom">
+                        <input type="hidden" name="currency" value="{{ currency }}">
                         <input type="number" name="custom_amount" min="1" placeholder="Enter amount" class="flex-1 px-4 py-3 rounded-xl border border-brand-200 focus:border-brand-600 focus:ring-2 focus:ring-brand-200 outline-none" required>
                         <button type="submit" class="px-6 py-3 bg-brand-600 text-white font-medium rounded-xl hover:bg-brand-700 transition-colors">Select</button>
                     </form>

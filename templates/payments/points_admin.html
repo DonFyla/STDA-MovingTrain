@@ -71,6 +71,9 @@
                             <div>
                                 <p class="font-semibold text-brand-900">{{ tx.user.email }}</p>
                                 <p class="text-sm text-brand-600 mt-1">{{ tx.amount }} points · {{ tx.description|default:'' }}</p>
+                                {% if tx.payment_amount %}
+                                    <p class="text-sm text-brand-600 mt-1">Checkout amount {{ tx.payment_currency }} {{ tx.payment_amount }}</p>
+                                {% endif %}
                                 <p class="text-sm text-brand-500 mt-1">Reference: {{ tx.payment_reference }} · {{ tx.created_at|date:"M j, Y g:i A" }}</p>
                             </div>
                             <div class="flex gap-3">
