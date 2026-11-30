@@ -48,6 +48,7 @@ services:
       - static_volume:/app/staticfiles
       - media_volume:/app/media
       - logs_volume:/app/logs
+      - ./geoip:/app/geoip:ro
     env_file:
       - .env
     environment:

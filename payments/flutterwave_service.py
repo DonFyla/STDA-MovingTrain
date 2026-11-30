@@ -25,13 +25,16 @@ def initialize_transaction(
     redirect_url=None,
     metadata=None,
     payment_plan=None,
+    *,
+    currency="NGN",
+    payment_options=None,
 ):
     """
     Initialize a Flutterwave transaction.
 
     Args:
         email: customer email
-        amount: amount in NGN (base currency unit)
+        amount: amount in the selected currency’s base units
         reference: unique transaction reference (tx_ref)
         redirect_url: optional URL for Flutterwave to redirect to after payment
         metadata: optional dict attached to the transaction
@@ -44,7 +47,7 @@ def initialize_transaction(
     payload = {
         "tx_ref": reference,
         "amount": amount,
-        "currency": "NGN",
+        "currency": currency,
         "redirect_url": redirect_url,
         "customer": {"email": email},
         "customizations": {
@@ -54,6 +57,8 @@ def initialize_transaction(
         },
         "meta": metadata or {},
     }
+    if payment_options:
+        payload["payment_options"] = payment_options
     if payment_plan is not None:
         payload["payment_plan"] = payment_plan
 
@@ -123,6 +128,7 @@ def verify_transaction(reference):
                 "success": True,
                 "status": tx_data.get("status"),  # e.g. "successful"
                 "amount": amount,
+                "currency": tx_data.get("currency"),
                 "charged_amount": charged_amount,
                 "email": tx_data.get("customer", {}).get("email"),
                 "reference": tx_data.get("tx_ref"),

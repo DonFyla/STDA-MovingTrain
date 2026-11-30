@@ -15,6 +15,7 @@ db.sqlite3
 logs/
 media/
 staticfiles/
+geoip/
 node_modules/
 
 # Django

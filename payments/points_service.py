@@ -1,3 +1,5 @@
+from decimal import Decimal, InvalidOperation
+
 from django.db import transaction
 from django.utils import timezone
 from datetime import timedelta
@@ -51,6 +53,25 @@ def add_points(user, amount, description="", payment_reference="", status="compl
     return points
 
 
+def matches_points_payment(tx, verified):
+    """Match a verified Flutterwave charge against the original checkout quote."""
+    if not verified.get("success") or verified.get("status") != "successful":
+        return False
+    if tx.payment_amount is None:
+        # Purchases started before quotes were stored only supported NGN.
+        return verified.get("currency") in (None, "NGN")
+    try:
+        amount = Decimal(str(verified.get("amount")))
+    except InvalidOperation:
+        return False
+    return (
+        verified.get("reference") == tx.payment_reference
+        and verified.get("currency") == tx.payment_currency
+        and amount.is_finite()
+        and amount == tx.payment_amount
+    )
+
+
 @transaction.atomic
 def complete_pending_transaction(tx):
     """Complete a pending PointTransaction by crediting the user's balance.
@@ -58,8 +79,11 @@ def complete_pending_transaction(tx):
     This updates the existing pending transaction in place instead of creating
     a duplicate completed transaction.
     """
+    original_tx = tx
+    tx = PointTransaction.objects.select_for_update().get(pk=tx.pk)
     if tx.status != "pending":
-        raise ValueError(f"Transaction must be pending, got {tx.status}")
+        original_tx.status = tx.status
+        return None
     if tx.type not in ("purchase", "bonus"):
         raise ValueError(f"Cannot complete transaction of type {tx.type}")
     if tx.amount <= 0:
@@ -76,6 +100,7 @@ def complete_pending_transaction(tx):
     tx.balance_after = points.balance
     tx.expires_at = points.expires_at
     tx.save(update_fields=["status", "balance_after", "expires_at"])
+    original_tx.refresh_from_db()
 
     return points
 

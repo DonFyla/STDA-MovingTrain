@@ -11,6 +11,7 @@ from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 from .models import PointTransaction
+from .points_service import complete_pending_transaction, matches_points_payment
 from .flutterwave_service import verify_transaction, verify_webhook_signature
 
 logger = logging.getLogger(__name__)
@@ -60,10 +61,16 @@ def flutterwave_webhook_view(request):
             # 1. Try points purchase
             try:
                 tx = PointTransaction.objects.get(
-                    payment_reference=reference, status="pending"
+                    payment_reference=reference, type="purchase",
+                    status__in=("pending", "completed"),
                 )
-                from payments.points_service import complete_pending_transaction
-
+                if tx.status == "completed":
+                    return JsonResponse({"status": "ok"})
+                if tx.payment_amount is not None:
+                    verified = verify_transaction(reference)
+                    if not matches_points_payment(tx, verified):
+                        logger.warning("Could not verify points payment for tx_ref=%s", reference)
+                        return JsonResponse({"status": "error"}, status=502)
                 complete_pending_transaction(tx)
                 return JsonResponse({"status": "ok"})
             except PointTransaction.DoesNotExist:
